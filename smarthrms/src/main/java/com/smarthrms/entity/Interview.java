@@ -1,5 +1,6 @@
 package com.smarthrms.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.smarthrms.enums.InterviewStatus;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -15,6 +16,11 @@ public class Interview {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "application_id", nullable = false)
     private Application application;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "interviewer_id")
+    private User interviewer;
 
     @Column(nullable = false)
     private LocalDateTime scheduledAt;
@@ -40,6 +46,14 @@ public class Interview {
 
     public void setApplication(Application application) {
         this.application = application;
+    }
+
+    public User getInterviewer() {
+        return interviewer;
+    }
+
+    public void setInterviewer(User interviewer) {
+        this.interviewer = interviewer;
     }
 
     public LocalDateTime getScheduledAt() {

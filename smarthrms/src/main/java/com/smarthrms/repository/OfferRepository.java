@@ -7,6 +7,10 @@ import java.util.Optional;
 
 public interface OfferRepository extends JpaRepository<Offer, Long> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select o from Offer o where o.id = :id")
+    Optional<Offer> findForUpdate(@org.springframework.data.repository.query.Param("id") Long id);
+
     Optional<Offer> findByApplication_Id(Long applicationId);
 
     boolean existsByApplication_Id(Long applicationId);

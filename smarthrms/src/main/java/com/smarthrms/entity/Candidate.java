@@ -20,6 +20,9 @@ public class Candidate {
     @Column(columnDefinition = "TEXT")
     private String skills;
 
+    @Column(name = "resume_path")
+    private String resumePath;
+
     public Candidate() {
     }
 
@@ -49,5 +52,13 @@ public class Candidate {
 
     public void setSkills(String skills) {
         this.skills = skills;
+    }
+
+    public String getResumePath() {
+        return resumePath;
+    }
+
+    public void setResumePath(String resumePath) {
+        this.resumePath = resumePath;
     }
 }

@@ -1,6 +1,8 @@
+
 package com.smarthrms.service;
 
 import com.smarthrms.dto.ApplicationResponse;
+import com.smarthrms.dto.RecruiterApplicationResponse;
 import com.smarthrms.entity.Application;
 import com.smarthrms.entity.Candidate;
 import com.smarthrms.entity.Job;
@@ -14,6 +16,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ApplicationService {
@@ -21,18 +27,23 @@ public class ApplicationService {
     private final ApplicationRepository applicationRepository;
     private final CandidateRepository candidateRepository;
     private final JobRepository jobRepository;
+    private final ResumeStorageService resumeStorageService;
 
     public ApplicationService(
             ApplicationRepository applicationRepository,
             CandidateRepository candidateRepository,
-            JobRepository jobRepository) {
+            JobRepository jobRepository,
+            ResumeStorageService resumeStorageService) {
+
         this.applicationRepository = applicationRepository;
         this.candidateRepository = candidateRepository;
         this.jobRepository = jobRepository;
+        this.resumeStorageService = resumeStorageService;
     }
 
     @Transactional
-    public Application applyToJob(String email, Long jobId) {
+    public ApplicationResponse applyToJob(String email, Long jobId) {
+
         Candidate candidate = candidateRepository.findByUser_Email(email)
                 .orElseThrow(() ->
                         new EntityNotFoundException("Candidate profile not found"));
@@ -45,14 +56,22 @@ public class ApplicationService {
             throw new IllegalStateException("Job is not published");
         }
 
+        if (applicationRepository.existsByCandidate_IdAndJob_Id(
+                candidate.getId(), job.getId())) {
+            throw new IllegalStateException(
+                    "You have already applied for this job");
+        }
+
         Application application = new Application();
         application.setCandidate(candidate);
         application.setJob(job);
 
-        return applicationRepository.save(application);
+        return toResponse(applicationRepository.save(application));
     }
 
+    @Transactional(readOnly = true)
     public List<ApplicationResponse> getCandidateApplications(String email) {
+
         Candidate candidate = candidateRepository.findByUser_Email(email)
                 .orElseThrow(() ->
                         new EntityNotFoundException("Candidate profile not found"));
@@ -78,12 +97,19 @@ public class ApplicationService {
             String email,
             boolean isAdmin) {
 
+        if (newStatus == null) {
+            throw new IllegalArgumentException(
+                    "Application status cannot be null");
+        }
+
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() ->
                         new EntityNotFoundException("Application not found"));
 
         if (!isAdmin &&
-                !application.getJob().getRecruiter().getEmail().equals(email)) {
+                (application.getJob().getRecruiter() == null ||
+                        !Objects.equals(
+                                application.getJob().getRecruiter().getEmail(), email))) {
             throw new AccessDeniedException(
                     "You are not authorized to update this application");
         }
@@ -129,5 +155,78 @@ public class ApplicationService {
                 application.getStatus().name(),
                 application.getAppliedAt()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public Resource downloadCandidateResume(
+            Long applicationId, String email) {
+
+        Application application = applicationRepository
+                .findById(applicationId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Application not found"
+                ));
+
+        Job job = application.getJob();
+
+        // Verify recruiter ownership
+        if (job.getRecruiter() == null ||
+                !Objects.equals(job.getRecruiter().getEmail(), email)) {
+
+            throw new AccessDeniedException(
+                    "You are not authorized to access this resume"
+            );
+        }
+
+        // Retrieve candidate
+        Candidate candidate = application.getCandidate();
+
+        // Retrieve resume
+        return resumeStorageService.loadResume(
+                candidate.getResumePath()
+        );
+    }
+    @Transactional(readOnly = true)
+    public List<RecruiterApplicationResponse> getJobApplications(
+            Long jobId, String email, boolean isAdmin) {
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new EntityNotFoundException("Job not found"));
+        if (!isAdmin && (job.getRecruiter() == null ||
+                !Objects.equals(job.getRecruiter().getEmail(), email))) {
+            throw new AccessDeniedException("You are not authorized to view these applications");
+        }
+        return applicationRepository.findByJob_Id(jobId).stream()
+                .map(this::toRecruiterResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ApplicationResponse getApplication(Long id, String email,
+                                              boolean isAdmin, boolean isRecruiter) {
+        Application application = applicationRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Application not found"));
+        boolean owner = isRecruiter
+                ? application.getJob().getRecruiter() != null &&
+                Objects.equals(application.getJob().getRecruiter().getEmail(), email)
+                : Objects.equals(application.getCandidate().getUser().getEmail(), email);
+        if (!isAdmin && !owner) {
+            throw new AccessDeniedException("You are not authorized to view this application");
+        }
+        return toResponse(application);
+    }
+
+    private ApplicationResponse toResponse(Application application) {
+        return new ApplicationResponse(application.getId(), application.getJob().getId(),
+                application.getJob().getTitle(), application.getStatus().name(),
+                application.getAppliedAt());
+    }
+
+    private RecruiterApplicationResponse toRecruiterResponse(Application application) {
+        Candidate candidate = application.getCandidate();
+        return new RecruiterApplicationResponse(application.getId(), application.getJob().getId(),
+                application.getJob().getTitle(), candidate.getId(), candidate.getUser().getName(),
+                candidate.getUser().getEmail(), candidate.getSkills(),
+                candidate.getResumePath() != null && !candidate.getResumePath().isBlank(),
+                application.getStatus().name(), application.getAppliedAt());
     }
 }

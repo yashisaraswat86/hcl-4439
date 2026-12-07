@@ -1,0 +1,8 @@
+# Final backend setup
+Extract into project root. Back up existing files first.
+PowerShell: set $env:DB_PASSWORD to your existing MySQL password and $env:JWT_SECRET to a new random secret of at least 32 bytes. Set DB_USERNAME if not root. These must be present in the process launching Spring Boot (including IDE run configuration if using IDE). Rotating the secret invalidates old JWTs.
+Run .\mvnw.cmd clean compile, then .\mvnw.cmd -Dtest=UserServiceTest test, then .\mvnw.cmd spring-boot:run.
+Swagger: http://localhost:9090/swagger-ui/index.html. Springdoc 3.0.1 compatibility with the supplied Boot 4.2.0 is unverified; if dependency resolution or startup fails, remove the springdoc dependency and OpenApiConfig.java temporarily.
+Check SELECT id,email,role FROM users WHERE role='ADMIN'; if none exists, register a fresh dedicated local account and promote it once in MySQL using its exact ID. Do not promote an existing active candidate or staff account. This bootstrap leaves an unused candidate profile. Never expose a public admin creation endpoint.
+POST /api/admin/users with name,email,password,role (RECRUITER or INTERVIEWER), admin JWT. GET /api/admin/users, GET /api/admin/users/{id}, GET /api/users/me (any authenticated user), GET /api/users/interviewers (admin/recruiter). Existing role migration is deliberately not implemented because of linked records and existing tokens.
+Disable API docs in deployment with API_DOCS_ENABLED=false. Set FRONTEND_ORIGIN to the exact deployed frontend origin. Do not commit resumes or secrets. Existing tracked files need separate removal from Git index/history if applicable.

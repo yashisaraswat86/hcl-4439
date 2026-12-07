@@ -2,7 +2,7 @@ package com.smarthrms.controller;
 
 import com.smarthrms.dto.ApplicationResponse;
 import com.smarthrms.dto.UpdateApplicationStatusRequest;
-import com.smarthrms.entity.Application;
+import com.smarthrms.dto.RecruiterApplicationResponse;
 import com.smarthrms.service.ApplicationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -10,6 +10,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 
 import java.util.List;
 
@@ -25,11 +28,11 @@ public class ApplicationController {
 
     @PostMapping
     @PreAuthorize("hasRole('CANDIDATE')")
-    public ResponseEntity<Application> applyToJob(
+    public ResponseEntity<ApplicationResponse> applyToJob(
             Authentication authentication,
             @RequestParam Long jobId) {
 
-        Application application =
+        ApplicationResponse application =
                 applicationService.applyToJob(authentication.getName(), jobId);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(application);
@@ -64,5 +67,47 @@ public class ApplicationController {
                         isAdmin
                 )
         );
+    }
+
+    @GetMapping("/{id}/resume")
+    @PreAuthorize("hasRole('RECRUITER')")
+    public ResponseEntity<Resource> downloadCandidateResume(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        String email = authentication.getName();
+
+        Resource resource =
+                applicationService.downloadCandidateResume(id, email);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"candidate-resume.pdf\""
+                )
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(resource);
+    }
+    @GetMapping("/job/{jobId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER')")
+    public ResponseEntity<List<RecruiterApplicationResponse>> getJobApplications(
+            @PathVariable Long jobId, Authentication authentication) {
+        return ResponseEntity.ok(applicationService.getJobApplications(jobId,
+                authentication.getName(), hasRole(authentication, "ROLE_ADMIN")));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER', 'CANDIDATE')")
+    public ResponseEntity<ApplicationResponse> getApplication(
+            @PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(applicationService.getApplication(id,
+                authentication.getName(), hasRole(authentication, "ROLE_ADMIN"),
+                hasRole(authentication, "ROLE_RECRUITER")));
+    }
+
+    private boolean hasRole(Authentication authentication, String role) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals(role));
     }
 }

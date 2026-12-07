@@ -8,6 +8,7 @@ public record InterviewResponse(
         LocalDateTime scheduledAt,
         Integer durationMinutes,
         String meetingLink,
-        String status
+        String status,
+        Long interviewerId
 ) {
 }

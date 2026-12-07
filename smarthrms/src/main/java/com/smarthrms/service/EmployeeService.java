@@ -1,4 +1,3 @@
-
 package com.smarthrms.service;
 
 import com.smarthrms.entity.Department;
@@ -12,6 +11,7 @@ import com.smarthrms.repository.OfferRepository;
 
 import jakarta.persistence.EntityNotFoundException;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,39 +40,42 @@ public class EmployeeService {
     public Employee onboardEmployee(
             Long offerId,
             Long departmentId,
-            String designation) {
+            String designation,
+            String email,
+            boolean isAdmin) {
 
         Offer offer = offerRepository.findById(offerId)
                 .orElseThrow(() ->
                         new EntityNotFoundException("Offer not found"));
 
-        // Only accepted offers can be onboarded
+        if (!isAdmin &&
+                !offer.getApplication().getJob()
+                        .getRecruiter().getEmail().equals(email)) {
+            throw new AccessDeniedException(
+                    "You can only onboard candidates for your own jobs");
+        }
+
         if (offer.getStatus() != OfferStatus.ACCEPTED) {
             throw new IllegalArgumentException(
                     "Only candidates with accepted offers can be onboarded");
         }
 
-        // Retrieve the candidate through the application
         var candidate = offer.getApplication().getCandidate();
 
-        // Prevent duplicate onboarding
         if (employeeRepository.existsByCandidate_Id(candidate.getId())) {
             throw new IllegalArgumentException(
                     "Candidate is already onboarded");
         }
 
-        // Validate designation
         if (designation == null || designation.isBlank()) {
             throw new IllegalArgumentException(
                     "Designation is required");
         }
 
-        // Retrieve the department
         Department department = departmentRepository.findById(departmentId)
                 .orElseThrow(() ->
                         new EntityNotFoundException("Department not found"));
 
-        // Prevent assignment to inactive departments
         if (!department.isActive()) {
             throw new IllegalArgumentException(
                     "Cannot assign employee to an inactive department");
@@ -81,14 +84,12 @@ public class EmployeeService {
         Employee employee = new Employee();
 
         employee.setCandidate(candidate);
-
         employee.setEmployeeCode(
                 "EMP-" + UUID.randomUUID()
                         .toString()
                         .substring(0, 8)
                         .toUpperCase()
         );
-
         employee.setDepartment(department);
         employee.setDesignation(designation.trim());
         employee.setJoiningDate(offer.getJoiningDate());
@@ -136,13 +137,10 @@ public class EmployeeService {
 
         boolean validTransition = switch (currentStatus) {
             case ONBOARDING -> newStatus == EmployeeStatus.ACTIVE;
-
             case ACTIVE -> newStatus == EmployeeStatus.INACTIVE
                     || newStatus == EmployeeStatus.TERMINATED;
-
             case INACTIVE -> newStatus == EmployeeStatus.ACTIVE
                     || newStatus == EmployeeStatus.TERMINATED;
-
             case TERMINATED -> false;
         };
 
@@ -159,7 +157,6 @@ public class EmployeeService {
 
     @Transactional(readOnly = true)
     public List<Employee> getEmployeesByDepartment(Long departmentId) {
-
         if (!departmentRepository.existsById(departmentId)) {
             throw new EntityNotFoundException("Department not found");
         }
@@ -169,7 +166,6 @@ public class EmployeeService {
 
     @Transactional(readOnly = true)
     public long getEmployeeCountByDepartment(Long departmentId) {
-
         if (!departmentRepository.existsById(departmentId)) {
             throw new EntityNotFoundException("Department not found");
         }

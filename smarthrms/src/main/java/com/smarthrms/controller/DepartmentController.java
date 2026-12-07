@@ -8,6 +8,7 @@ import com.smarthrms.service.DepartmentService;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +25,7 @@ public class DepartmentController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ADMIN')")
     public DepartmentResponse createDepartment(
             @Valid @RequestBody DepartmentRequest request) {
 
@@ -37,6 +39,7 @@ public class DepartmentController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER')")
     public List<DepartmentResponse> getAllDepartments() {
         return departmentService.getAllDepartments()
                 .stream()
@@ -45,6 +48,7 @@ public class DepartmentController {
     }
 
     @GetMapping("/active")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER')")
     public List<DepartmentResponse> getActiveDepartments() {
         return departmentService.getActiveDepartments()
                 .stream()
@@ -53,6 +57,7 @@ public class DepartmentController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER')")
     public DepartmentResponse getDepartmentById(
             @PathVariable Long id) {
 
@@ -61,6 +66,7 @@ public class DepartmentController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public DepartmentResponse updateDepartment(
             @PathVariable Long id,
             @Valid @RequestBody DepartmentRequest request) {
@@ -76,6 +82,7 @@ public class DepartmentController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
     public DepartmentResponse updateDepartmentStatus(
             @PathVariable Long id,
             @RequestParam boolean active) {

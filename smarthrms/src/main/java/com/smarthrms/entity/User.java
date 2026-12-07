@@ -2,6 +2,7 @@ package com.smarthrms.entity;
 
 import com.smarthrms.enums.Role;
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Table(name = "users")
@@ -17,6 +18,7 @@ public class User {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
+    @JsonIgnore
     @Column(nullable = false)
     private String passwordHash;
 
@@ -47,6 +49,8 @@ public class User {
         this.email = email;
     }
 
+//  @JsonIgnore is a Jackson annotation that excludes a property from JSON serialization and deserialization.
+    @JsonIgnore
     public String getPasswordHash() {
         return passwordHash;
     }

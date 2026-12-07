@@ -21,7 +21,9 @@ public class InterviewController {
 
     private final InterviewService interviewService;
 
-    public InterviewController(InterviewService interviewService) {
+    public InterviewController(
+            InterviewService interviewService) {
+
         this.interviewService = interviewService;
     }
 
@@ -32,14 +34,17 @@ public class InterviewController {
             @Valid @RequestBody InterviewRequest request,
             Authentication authentication) {
 
-        boolean isAdmin = authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        boolean isAdmin = authentication.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        a.getAuthority().equals("ROLE_ADMIN"));
 
         Interview interview = interviewService.scheduleInterview(
                 applicationId,
                 request.scheduledAt(),
                 request.durationMinutes(),
                 request.meetingLink(),
+                request.interviewerId(),
                 authentication.getName(),
                 isAdmin
         );
@@ -54,11 +59,15 @@ public class InterviewController {
             @PathVariable Long applicationId,
             Authentication authentication) {
 
-        boolean isAdmin = authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        boolean isAdmin = authentication.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        a.getAuthority().equals("ROLE_ADMIN"));
 
-        boolean isRecruiter = authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER"));
+        boolean isRecruiter = authentication.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        a.getAuthority().equals("ROLE_RECRUITER"));
 
         List<InterviewResponse> interviews =
                 interviewService.getInterviewsByApplication(
@@ -80,8 +89,10 @@ public class InterviewController {
             @Valid @RequestBody UpdateInterviewStatusRequest request,
             Authentication authentication) {
 
-        boolean isAdmin = authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        boolean isAdmin = authentication.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        a.getAuthority().equals("ROLE_ADMIN"));
 
         Interview interview = interviewService.updateInterviewStatus(
                 interviewId,
@@ -90,28 +101,48 @@ public class InterviewController {
                 isAdmin
         );
 
-        return ResponseEntity.ok(convertToResponse(interview));
+        return ResponseEntity.ok(
+                convertToResponse(interview));
     }
 
-    private InterviewResponse convertToResponse(Interview interview) {
+    private InterviewResponse convertToResponse(
+            Interview interview) {
+
         return new InterviewResponse(
                 interview.getId(),
                 interview.getApplication().getId(),
                 interview.getScheduledAt(),
                 interview.getDurationMinutes(),
                 interview.getMeetingLink(),
-                interview.getStatus().name()
+                interview.getStatus().name(),
+                interview.getInterviewer() != null
+                        ? interview.getInterviewer().getId()
+                        : null
         );
     }
 
-    @ExceptionHandler(EntityNotFoundException.class)
-    public ResponseEntity<String> handleNotFound(EntityNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ex.getMessage());
+
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('INTERVIEWER')")
+    public List<InterviewResponse> getAssigned(Authentication authentication) {
+        return interviewService.getAssignedInterviews(authentication.getName()).stream().map(this::convertToResponse).toList();
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<String> handleBadRequest(IllegalArgumentException ex) {
-        return ResponseEntity.badRequest().body(ex.getMessage());
+    @PatchMapping("/{interviewId}/interviewer")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER')")
+    public InterviewResponse assign(@PathVariable Long interviewId, @RequestParam Long interviewerId, Authentication authentication) {
+        return convertToResponse(interviewService.assignInterviewer(interviewId, interviewerId, authentication.getName(), admin(authentication)));
+    }
+
+    public record RescheduleRequest(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Future java.time.LocalDateTime scheduledAt) {}
+
+    @PatchMapping("/{interviewId}/reschedule")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER')")
+    public InterviewResponse reschedule(@PathVariable Long interviewId, @Valid @RequestBody RescheduleRequest request, Authentication authentication) {
+        return convertToResponse(interviewService.reschedule(interviewId, request.scheduledAt(), authentication.getName(), admin(authentication)));
+    }
+
+    private boolean admin(Authentication authentication) {
+        return authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
     }
 }

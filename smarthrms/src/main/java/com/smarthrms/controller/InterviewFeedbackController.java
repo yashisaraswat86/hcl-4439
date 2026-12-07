@@ -8,6 +8,8 @@ import com.smarthrms.service.InterviewFeedbackService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,18 +22,20 @@ public class InterviewFeedbackController {
 
     public InterviewFeedbackController(
             InterviewFeedbackService feedbackService) {
+
         this.feedbackService = feedbackService;
     }
 
     @PostMapping("/{interviewId}")
+    @PreAuthorize("hasRole('INTERVIEWER')")
     public ResponseEntity<InterviewFeedbackResponse> submitFeedback(
             @PathVariable Long interviewId,
-            @RequestParam Long interviewerId,
-            @Valid @RequestBody SubmitFeedbackRequest request) {
+            @Valid @RequestBody SubmitFeedbackRequest request,
+            Authentication authentication) {
 
         InterviewFeedback feedback = feedbackService.submitFeedback(
                 interviewId,
-                interviewerId,
+                authentication.getName(),
                 request.technicalRating(),
                 request.communicationRating(),
                 request.strengths(),
@@ -45,11 +49,15 @@ public class InterviewFeedbackController {
     }
 
     @GetMapping("/interview/{interviewId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER', 'INTERVIEWER')")
     public ResponseEntity<List<InterviewFeedbackResponse>> getFeedback(
-            @PathVariable Long interviewId) {
+            @PathVariable Long interviewId,
+            Authentication authentication) {
 
         List<InterviewFeedbackResponse> responses =
-                feedbackService.getFeedbackByInterview(interviewId)
+                feedbackService.getFeedbackByInterview(
+                                interviewId,
+                                authentication.getName())
                         .stream()
                         .map(this::convertToResponse)
                         .toList();

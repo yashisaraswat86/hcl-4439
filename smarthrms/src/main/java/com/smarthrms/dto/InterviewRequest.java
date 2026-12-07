@@ -16,6 +16,10 @@ public record InterviewRequest(
         @Positive(message = "Duration must be greater than zero")
         Integer durationMinutes,
 
-        String meetingLink
+        String meetingLink,
+
+        @NotNull(message = "Interviewer ID is required")
+        @Positive(message = "Interviewer ID must be positive")
+        Long interviewerId
 ) {
 }

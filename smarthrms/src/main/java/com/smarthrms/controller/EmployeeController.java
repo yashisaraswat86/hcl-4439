@@ -1,4 +1,3 @@
-
 package com.smarthrms.controller;
 
 import com.smarthrms.dto.EmployeeOnboardingRequest;
@@ -11,6 +10,8 @@ import com.smarthrms.service.EmployeeService;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -28,14 +29,22 @@ public class EmployeeController {
     // Onboard employee
     @PostMapping("/onboard/{offerId}")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECRUITER')")
     public EmployeeResponse onboardEmployee(
             @PathVariable Long offerId,
-            @Valid @RequestBody EmployeeOnboardingRequest request) {
+            @Valid @RequestBody EmployeeOnboardingRequest request,
+            Authentication authentication) {
+
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_ADMIN"));
 
         Employee employee = employeeService.onboardEmployee(
                 offerId,
                 request.departmentId(),
-                request.designation()
+                request.designation(),
+                authentication.getName(),
+                isAdmin
         );
 
         return convertToResponse(employee);
@@ -43,6 +52,7 @@ public class EmployeeController {
 
     // Get all employees
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<EmployeeResponse> getAllEmployees() {
         return employeeService.getAllEmployees()
                 .stream()
@@ -52,6 +62,7 @@ public class EmployeeController {
 
     // Get employee by ID
     @GetMapping("/{employeeId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public EmployeeResponse getEmployeeById(
             @PathVariable Long employeeId) {
 
@@ -62,6 +73,7 @@ public class EmployeeController {
 
     // Get employee by employee code
     @GetMapping("/code/{employeeCode}")
+    @PreAuthorize("hasRole('ADMIN')")
     public EmployeeResponse getEmployeeByCode(
             @PathVariable String employeeCode) {
 
@@ -72,6 +84,7 @@ public class EmployeeController {
 
     // Get employees by status
     @GetMapping("/status/{status}")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<EmployeeResponse> getEmployeesByStatus(
             @PathVariable EmployeeStatus status) {
 
@@ -83,6 +96,7 @@ public class EmployeeController {
 
     // Update employee status
     @PatchMapping("/{employeeId}/status")
+    @PreAuthorize("hasRole('ADMIN')")
     public EmployeeResponse updateEmployeeStatus(
             @PathVariable Long employeeId,
             @Valid @RequestBody UpdateEmployeeStatusRequest request) {
@@ -95,9 +109,28 @@ public class EmployeeController {
         return convertToResponse(employee);
     }
 
-    // Convert Employee entity into response DTO
-    private EmployeeResponse convertToResponse(Employee employee) {
+    // Get employees by department
+    @GetMapping("/department/{departmentId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<EmployeeResponse> getEmployeesByDepartment(
+            @PathVariable Long departmentId) {
 
+        return employeeService.getEmployeesByDepartment(departmentId)
+                .stream()
+                .map(this::convertToResponse)
+                .toList();
+    }
+
+    // Get employee count by department
+    @GetMapping("/department/{departmentId}/count")
+    @PreAuthorize("hasRole('ADMIN')")
+    public long getEmployeeCountByDepartment(
+            @PathVariable Long departmentId) {
+
+        return employeeService.getEmployeeCountByDepartment(departmentId);
+    }
+
+    private EmployeeResponse convertToResponse(Employee employee) {
         return new EmployeeResponse(
                 employee.getId(),
                 employee.getEmployeeCode(),
@@ -109,22 +142,5 @@ public class EmployeeController {
                 employee.getJoiningDate(),
                 employee.getStatus()
         );
-    }
-
-    @GetMapping("/department/{departmentId}")
-    public List<EmployeeResponse> getEmployeesByDepartment(
-            @PathVariable Long departmentId) {
-
-        return employeeService.getEmployeesByDepartment(departmentId)
-                .stream()
-                .map(this::convertToResponse)
-                .toList();
-    }
-
-    @GetMapping("/department/{departmentId}/count")
-    public long getEmployeeCountByDepartment(
-            @PathVariable Long departmentId) {
-
-        return employeeService.getEmployeeCountByDepartment(departmentId);
     }
 }

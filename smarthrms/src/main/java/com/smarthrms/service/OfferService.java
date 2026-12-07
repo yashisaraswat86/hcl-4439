@@ -1,4 +1,3 @@
-
 package com.smarthrms.service;
 
 import com.smarthrms.entity.Application;
@@ -10,6 +9,7 @@ import com.smarthrms.repository.OfferRepository;
 
 import jakarta.persistence.EntityNotFoundException;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,40 +36,43 @@ public class OfferService {
             Long applicationId,
             BigDecimal offeredSalary,
             LocalDate joiningDate,
-            LocalDate validUntil) {
+            LocalDate validUntil,
+            String email,
+            boolean isAdmin) {
 
         Application application = applicationRepository
                 .findById(applicationId)
                 .orElseThrow(() ->
                         new EntityNotFoundException("Application not found"));
 
-        // Only selected candidates can receive offers
+        if (!isAdmin &&
+                !application.getJob().getRecruiter().getEmail().equals(email)) {
+            throw new AccessDeniedException(
+                    "You can only create offers for your own jobs");
+        }
+
         if (application.getStatus() != ApplicationStatus.SELECTED) {
             throw new IllegalArgumentException(
                     "Only selected candidates can receive offers");
         }
 
-        // Prevent duplicate offers
         if (offerRepository.existsByApplication_Id(applicationId)) {
             throw new IllegalArgumentException(
                     "An offer already exists for this application");
         }
 
-        // Validate salary
         if (offeredSalary == null ||
                 offeredSalary.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException(
                     "Offered salary must be greater than zero");
         }
 
-        // Validate joining date
         if (joiningDate == null ||
                 !joiningDate.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException(
                     "Joining date must be in the future");
         }
 
-        // Validate offer expiry
         if (validUntil == null ||
                 !validUntil.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException(
@@ -92,10 +95,32 @@ public class OfferService {
     }
 
     // Get offer using application ID
-    public Optional<Offer> getOfferByApplication(Long applicationId) {
+    public Optional<Offer> getOfferByApplication(
+            Long applicationId,
+            String email,
+            boolean isAdmin,
+            boolean isRecruiter) {
 
-        if (!applicationRepository.existsById(applicationId)) {
-            throw new EntityNotFoundException("Application not found");
+        Application application = applicationRepository
+                .findById(applicationId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Application not found"));
+
+        if (!isAdmin) {
+            boolean hasAccess;
+
+            if (isRecruiter) {
+                hasAccess = application.getJob()
+                        .getRecruiter().getEmail().equals(email);
+            } else {
+                hasAccess = application.getCandidate()
+                        .getUser().getEmail().equals(email);
+            }
+
+            if (!hasAccess) {
+                throw new AccessDeniedException(
+                        "You cannot view this offer");
+            }
         }
 
         return offerRepository.findByApplication_Id(applicationId);
@@ -103,11 +128,35 @@ public class OfferService {
 
     // Update offer status
     @Transactional
-    public Offer updateOfferStatus(Long offerId, OfferStatus newStatus) {
+    public Offer updateOfferStatus(
+            Long offerId,
+            OfferStatus newStatus,
+            String email,
+            boolean isAdmin,
+            boolean isRecruiter) {
 
-        Offer offer = offerRepository.findById(offerId)
+        Offer offer = offerRepository.findForUpdate(offerId)
                 .orElseThrow(() ->
                         new EntityNotFoundException("Offer not found"));
+
+        Application application = offer.getApplication();
+
+        if (!isAdmin) {
+            boolean hasAccess;
+
+            if (isRecruiter) {
+                hasAccess = application.getJob()
+                        .getRecruiter().getEmail().equals(email);
+            } else {
+                hasAccess = application.getCandidate()
+                        .getUser().getEmail().equals(email);
+            }
+
+            if (!hasAccess) {
+                throw new AccessDeniedException(
+                        "You cannot update this offer");
+            }
+        }
 
         if (newStatus == null) {
             throw new IllegalArgumentException(
@@ -119,20 +168,38 @@ public class OfferService {
                     "Only offered records can be updated");
         }
 
+        if (isRecruiter || isAdmin) {
+            if (newStatus != OfferStatus.WITHDRAWN &&
+                    newStatus != OfferStatus.EXPIRED) {
+                throw new AccessDeniedException(
+                        "Recruiters can only withdraw or expire offers");
+            }
+        } else if (!isRecruiter && !isAdmin) {
+            if (newStatus != OfferStatus.ACCEPTED &&
+                    newStatus != OfferStatus.REJECTED) {
+                throw new AccessDeniedException(
+                        "Candidates can only accept or reject offers");
+            }
+        }
+
         if (newStatus == OfferStatus.OFFERED) {
             throw new IllegalArgumentException(
                     "Offer is already in offered status");
         }
 
+        boolean expired = LocalDate.now().isAfter(offer.getValidUntil());
+        if (expired && (newStatus == OfferStatus.ACCEPTED || newStatus == OfferStatus.REJECTED)) {
+            throw new IllegalStateException("Offer validity has ended");
+        }
+        if (!expired && newStatus == OfferStatus.EXPIRED) {
+            throw new IllegalArgumentException("Offer is still valid");
+        }
         offer.setStatus(newStatus);
 
-        // Accepted offer means the candidate is hired
         if (newStatus == OfferStatus.ACCEPTED) {
-            Application application = offer.getApplication();
             application.setStatus(ApplicationStatus.HIRED);
         }
 
         return offerRepository.save(offer);
     }
 }
-

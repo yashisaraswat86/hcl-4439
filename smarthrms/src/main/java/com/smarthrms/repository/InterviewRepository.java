@@ -7,6 +7,8 @@ import java.util.List;
 
 public interface InterviewRepository extends JpaRepository<Interview, Long> {
 
+    List<Interview> findByInterviewer_EmailOrderByScheduledAtAsc(String email);
+
     List<Interview> findByApplication_Id(Long applicationId);
 }
 

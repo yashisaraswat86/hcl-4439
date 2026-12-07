@@ -9,10 +9,12 @@ import com.smarthrms.repository.InterviewFeedbackRepository;
 import com.smarthrms.repository.InterviewRepository;
 import com.smarthrms.repository.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class InterviewFeedbackService {
@@ -34,7 +36,7 @@ public class InterviewFeedbackService {
     @Transactional
     public InterviewFeedback submitFeedback(
             Long interviewId,
-            Long interviewerId,
+            String email,
             Integer technicalRating,
             Integer communicationRating,
             String strengths,
@@ -42,51 +44,63 @@ public class InterviewFeedbackService {
             String comments,
             Recommendation recommendation) {
 
-        // 1. Check whether the interview exists
         Interview interview = interviewRepository.findById(interviewId)
                 .orElseThrow(() ->
                         new EntityNotFoundException("Interview not found"));
 
-        // 2. Check whether the interviewer exists
-        User interviewer = userRepository.findById(interviewerId)
+        User interviewer = userRepository.findByEmail(email)
                 .orElseThrow(() ->
                         new EntityNotFoundException("Interviewer not found"));
 
-        // 3. Check the user's role
         if (interviewer.getRole() != Role.INTERVIEWER) {
-            throw new IllegalArgumentException(
+
+            throw new AccessDeniedException(
                     "Only interviewers can submit feedback");
         }
 
-        // 4. Validate ratings
-        if (technicalRating == null || technicalRating < 1 || technicalRating > 5) {
+        if (interview.getInterviewer() == null ||
+                !Objects.equals(
+                        interview.getInterviewer().getId(),
+                        interviewer.getId())) {
+
+            throw new AccessDeniedException(
+                    "You are not assigned to this interview");
+        }
+
+        if (interview.getStatus() != com.smarthrms.enums.InterviewStatus.COMPLETED) {
+            throw new IllegalStateException("Interview must be completed before feedback");
+        }
+
+        if (technicalRating == null ||
+                technicalRating < 1 || technicalRating > 5) {
+
             throw new IllegalArgumentException(
                     "Technical rating must be between 1 and 5");
         }
 
         if (communicationRating == null ||
                 communicationRating < 1 || communicationRating > 5) {
+
             throw new IllegalArgumentException(
                     "Communication rating must be between 1 and 5");
         }
 
-        // 5. Validate recommendation
         if (recommendation == null) {
+
             throw new IllegalArgumentException(
                     "Recommendation is required");
         }
 
-        // 6. Prevent duplicate feedback
         boolean alreadySubmitted =
                 feedbackRepository.existsByInterview_IdAndInterviewer_Id(
-                        interviewId, interviewerId);
+                        interviewId, interviewer.getId());
 
         if (alreadySubmitted) {
+
             throw new IllegalStateException(
                     "You have already submitted feedback for this interview");
         }
 
-        // 7. Create and save feedback
         InterviewFeedback feedback = new InterviewFeedback();
 
         feedback.setInterview(interview);
@@ -102,10 +116,46 @@ public class InterviewFeedbackService {
     }
 
     @Transactional(readOnly = true)
-    public List<InterviewFeedback> getFeedbackByInterview(Long interviewId) {
+    public List<InterviewFeedback> getFeedbackByInterview(
+            Long interviewId,
+            String email) {
 
-        if (!interviewRepository.existsById(interviewId)) {
-            throw new EntityNotFoundException("Interview not found");
+        Interview interview = interviewRepository.findById(interviewId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Interview not found"));
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("User not found"));
+
+        boolean hasAccess = false;
+
+        if (user.getRole() == Role.ADMIN) {
+
+            hasAccess = true;
+
+        } else if (user.getRole() == Role.RECRUITER) {
+
+            hasAccess =
+                    interview.getApplication().getJob().getRecruiter() != null &&
+                            Objects.equals(
+                                    interview.getApplication().getJob()
+                                            .getRecruiter().getId(),
+                                    user.getId());
+
+        } else if (user.getRole() == Role.INTERVIEWER) {
+
+            hasAccess =
+                    interview.getInterviewer() != null &&
+                            Objects.equals(
+                                    interview.getInterviewer().getId(),
+                                    user.getId());
+        }
+
+        if (!hasAccess) {
+
+            throw new AccessDeniedException(
+                    "You are not authorized to view this feedback");
         }
 
         return feedbackRepository
