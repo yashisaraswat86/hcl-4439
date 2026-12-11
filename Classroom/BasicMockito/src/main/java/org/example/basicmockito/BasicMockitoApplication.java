@@ -8,6 +8,7 @@ public class BasicMockitoApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(BasicMockitoApplication.class, args);
+        System.out.println("Hello World!");
     }
 
 }

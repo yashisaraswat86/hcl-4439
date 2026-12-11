@@ -45,7 +45,7 @@ function RoleOverview({user}) {
   const state = useLoad(() => load(user.role), [user.role])
   return <div className="space-y-6">
     <section className="rounded-2xl bg-midnight text-white p-7 md:p-10 flex flex-wrap items-center justify-between gap-5">
-      <div><p className="text-soft-gold text-xs uppercase tracking-widest">{user.role} workspace</p><h2 className="text-3xl font-bold mt-3">Welcome, {user.name}</h2><p className="text-soft-gold mt-2">People. Purpose. Progress.</p></div>
+      <div><p className="text-soft-gold text-xs uppercase tracking-widest">{user.role} workspace</p><h2 className="text-3xl font-bold mt-3">Welcome, {user.name}</h2><p className="text-soft-gold mt-2">Connecting talent with opportunity.</p></div>
       <button onClick={state.reload} className="flex items-center gap-2 border border-soft-gold rounded-lg px-4 py-2"><RefreshCw size={16}/> Refresh</button>
     </section>
     <Result state={state}>{data => <>

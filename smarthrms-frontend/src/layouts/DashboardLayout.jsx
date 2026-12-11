@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {NavLink, Outlet} from 'react-router-dom'
-import {Menu, X, Layers3, LogOut, LayoutDashboard, BriefcaseBusiness, Users, UserRound, CalendarDays, FileText, Building2, GitBranch, ClipboardList, MessageSquare} from 'lucide-react'
+import {Menu, X, LogOut, LayoutDashboard, BriefcaseBusiness, Users, UserRound, CalendarDays, FileText, Building2, GitBranch, ClipboardList, MessageSquare} from 'lucide-react'
 import {useAuth} from '../context/auth'
 import {menus} from './menus'
 
@@ -15,8 +15,8 @@ export default function DashboardLayout() {
       <div className="max-w-7xl mx-auto px-4 sm:px-8">
         <div className="flex items-center justify-between gap-2 sm:gap-4 py-2 border-b border-white/10">
           <NavLink to="/dashboard" className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <span className="rounded-xl bg-white/10 p-2.5"><Layers3 size={23} className="text-soft-gold"/></span>
-            <span><span className="block font-heading font-bold text-lg sm:text-xl tracking-tight">smartHRMS<span className="text-champagne">.</span></span><span className="hidden sm:block text-[10px] uppercase tracking-widest text-soft-gold">People operations</span></span>
+            <span className="rounded-xl bg-white/10 p-2.5"><img src="/favicon.svg" alt="" className="size-6"/></span>
+            <span><span className="block font-heading font-bold text-lg sm:text-xl tracking-tight">Hire<span className="text-champagne">Nexus</span></span><span className="hidden sm:block text-[10px] uppercase tracking-widest text-soft-gold">People operations</span></span>
           </NavLink>
           <div className="flex items-center gap-3">
             <span className="flex size-10 items-center justify-center rounded-full bg-soft-gold text-midnight text-sm font-bold">{initials}</span>
@@ -31,6 +31,6 @@ export default function DashboardLayout() {
       </div>
     </header>
     <main className="w-full min-w-0 max-w-7xl mx-auto px-4 py-6 sm:px-8 md:py-6 flex-1"><Outlet/></main>
-    <footer className="border-t border-border px-5 py-5 text-center text-xs text-muted">SmartHRMS · People. Purpose. Progress.</footer>
+    <footer className="border-t border-border px-5 py-5 text-center text-xs text-muted">HireNexus · Connecting talent with opportunity.</footer>
   </div>
 }

@@ -1,0 +1,124 @@
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: hrms-mysql-local
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-yashi}
+    volumes:
+      - mysql_local_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - hrms-local-net
+
+  hrmseurekaserver:
+    build:
+      context: ./hrmseurekaserver
+      dockerfile: Dockerfile
+    container_name: hrms-eureka-local
+    restart: unless-stopped
+    environment:
+      EUREKA_INSTANCE_HOSTNAME: hrmseurekaserver
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8761/eureka/apps"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 25s
+    networks:
+      - hrms-local-net
+
+  attendance-service:
+    build:
+      context: ./hcldatabase
+      dockerfile: Dockerfile
+    container_name: hrms-attendance-local
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      hrmseurekaserver:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/abeshclhrms?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-root}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-yashi}
+      SPRING_JPA_SHOW_SQL: "true"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://hrmseurekaserver:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    ports:
+      - "8081:8081"
+    networks:
+      - hrms-local-net
+
+  payroll-service:
+    build:
+      context: ./payroll
+      dockerfile: Dockerfile
+    container_name: hrms-payroll-local
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      hrmseurekaserver:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/hrms_payroll?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-root}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-yashi}
+      SPRING_JPA_SHOW_SQL: "true"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://hrmseurekaserver:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    ports:
+      - "8082:8082"
+    networks:
+      - hrms-local-net
+
+  hrmsapigateway:
+    build:
+      context: ./hrmsapigateway
+      dockerfile: Dockerfile
+    container_name: hrms-gateway-local
+    restart: unless-stopped
+    depends_on:
+      hrmseurekaserver:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://hrmseurekaserver:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    ports:
+      - "8080:8080"
+    networks:
+      - hrms-local-net
+
+  microservices-frontend:
+    build:
+      context: ./microservices-frontend
+      dockerfile: Dockerfile
+    container_name: hrms-frontend-local
+    restart: unless-stopped
+    depends_on:
+      - hrmsapigateway
+    ports:
+      - "5173:80"
+    networks:
+      - hrms-local-net
+
+volumes:
+  mysql_local_data:
+
+networks:
+  hrms-local-net:
+    driver: bridge
