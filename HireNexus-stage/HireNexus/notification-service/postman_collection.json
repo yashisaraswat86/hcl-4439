@@ -1,0 +1,25 @@
+{
+  "info": {
+    "name": "HireNexus Notification Service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Publish test event",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:9091/api/notifications/test",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"{{$guid}}\",\n  \"eventType\": \"INTERVIEW_SCHEDULED\",\n  \"recipientEmail\": \"candidate@example.com\",\n  \"recipientName\": \"Demo Candidate\",\n  \"jobTitle\": \"Java Backend Developer\",\n  \"scheduledAt\": \"2027-01-10 11:00 IST\",\n  \"meetingLink\": \"https://meet.google.com/example\"\n}"
+        }
+      }
+    }
+  ]
+}

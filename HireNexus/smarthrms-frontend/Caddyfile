@@ -1,0 +1,22 @@
+:80 {
+    root * /srv
+    encode zstd gzip
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    }
+    @blocked path /api/internal /api/internal/* /swagger-ui* /v3/api-docs*
+    route {
+        respond @blocked 404
+        handle /api/* {
+            reverse_proxy backend:9090
+        }
+        handle {
+            try_files {path} /index.html
+            file_server
+        }
+    }
+}

@@ -1,0 +1,157 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run scripts/init-env.py}
+      MYSQL_DATABASE: smarthrms
+      MYSQL_USER: hirenexus
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Run scripts/init-env.py}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Run scripts/init-env.py}
+      TZ: Asia/Kolkata
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u hirenexus smarthrms -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 25
+      start_period: 30s
+    restart: unless-stopped
+    networks: [data]
+  kafka-init:
+    image: apache/kafka:3.9.1
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["chown -R 1000:1000 /tmp/kraft-combined-logs"]
+    volumes:
+      - kafka-data:/tmp/kraft-combined-logs
+    network_mode: none
+    restart: "no"
+
+  kafka:
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes:
+      - kafka-data:/tmp/kraft-combined-logs
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+    networks: [data]
+  backend:
+    build: {context: ./smarthrms}
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/smarthrms?serverTimezone=Asia/Kolkata
+      DB_USERNAME: hirenexus
+      DB_PASSWORD: ${DB_PASSWORD:?Run scripts/init-env.py}
+      JWT_SECRET: ${JWT_SECRET:?Run scripts/init-env.py}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      FRONTEND_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:8087}
+      API_DOCS_ENABLED: "false"
+      AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:?Set a private bucket}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      NOTIFICATIONS_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      NOTIFICATION_TOPIC: ${NOTIFICATION_TOPIC:-hirenexus.notifications.v1}
+      NOTIFICATION_INTERNAL_TOKEN: ${NOTIFICATION_INTERNAL_TOKEN:?Run scripts/init-env.py}
+      NOTIFICATION_SERVICE_URL: http://notification:9091
+      RECRUITMENT_JOBS_ENABLED: "true"
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65 -Duser.timezone=Asia/Kolkata"
+    depends_on:
+      mysql: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/api/jobs/published"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 45s
+    restart: unless-stopped
+    networks: [data, web]
+  notification:
+    build: {context: ./notification-service}
+    environment:
+      SPRING_PROFILES_ACTIVE: deployment
+      NOTIFICATION_BIND_ADDRESS: 0.0.0.0
+      NOTIFICATION_DB_URL: jdbc:mysql://mysql:3306/notification_db?serverTimezone=Asia/Kolkata
+      NOTIFICATION_DB_USER: notification
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Run scripts/init-env.py}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      NOTIFICATION_TOPIC: ${NOTIFICATION_TOPIC:-hirenexus.notifications.v1}
+      NOTIFICATION_CONSUMER_GROUP: ${NOTIFICATION_CONSUMER_GROUP:-hirenexus-notifications-v1}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-notifications@hirenexus.test}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      SMTP_TEST_RECIPIENT: ${SMTP_TEST_RECIPIENT:-}
+      NOTIFICATION_INTERNAL_TOKEN: ${NOTIFICATION_INTERNAL_TOKEN:?Run scripts/init-env.py}
+      HIRENEXUS_BACKEND_URL: http://backend:9090
+      NOTIFICATION_PORTAL_URL: ${PUBLIC_ORIGIN:-http://localhost:8087}
+      NOTIFICATION_TIME_ZONE_LABEL: Asia/Kolkata
+      NOTIFICATION_REPLAY_ENABLED: "false"
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65 -Duser.timezone=Asia/Kolkata"
+    depends_on:
+      mysql: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      mailpit: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9091/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    restart: unless-stopped
+    networks: [data]
+  mailpit:
+    image: axllent/mailpit:v1.24.1
+    environment:
+      MP_MAX_MESSAGES: 500
+    restart: unless-stopped
+    networks: [data]
+  frontend:
+    build: {context: ./smarthrms-frontend}
+    depends_on:
+      backend: {condition: service_healthy}
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+    networks: [web]
+networks:
+  data: {}
+  web: {}
+volumes:
+  mysql-data:
+  kafka-data:
+  caddy-data:
+  caddy-config:

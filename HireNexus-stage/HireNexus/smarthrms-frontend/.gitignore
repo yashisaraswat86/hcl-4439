@@ -1,0 +1,51 @@
+# Environment variables and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Allow safe environment templates
+!**/.env.example
+!/.env.deploy.example
+
+# Dependencies and generated builds
+**/target/
+**/node_modules/
+**/dist/
+
+# IDE configurations
+**/.idea/
+**/.vscode/
+
+# Uploaded files and logs
+**/uploads/
+**/logs/
+*.log
+
+# Archives and binaries
+*.zip
+*.jar
+
+# Private credentials
+*.pem
+*.key
+*.p12
+*.jks
+*.pfx
+**/credentials.csv
+**/aws-credentials.json
+**/.aws/
+**/id_rsa
+**/id_ed25519
+
+# Local application configuration
+**/application-local.properties
+**/application-local.yml
+**/application-local.yaml
+
+# Database files
+*.sqlite*
+*.db
+
+# Python cache
+__pycache__/

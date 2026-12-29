@@ -1,0 +1,1 @@
+export const menus={CANDIDATE:['Dashboard','Jobs','Applications','Profile','Availability'],RECRUITER:['Dashboard','Jobs','Candidates','Pipeline','Interviews','Offers','Analytics'],INTERVIEWER:['Dashboard','Interviews','Feedback','Availability'],ADMIN:['Dashboard','Users','Employees','Departments','Jobs','Interviews','Analytics','Notifications']}

@@ -1,0 +1,16 @@
+services:
+  frontend:
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Set the public DNS hostname}
+    volumes:
+      - ./docker/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+  backend:
+    environment:
+      FRONTEND_ORIGIN: https://${PUBLIC_DOMAIN:?Set the public DNS hostname}
+  notification:
+    environment:
+      NOTIFICATION_PORTAL_URL: https://${PUBLIC_DOMAIN:?Set the public DNS hostname}

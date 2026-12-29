@@ -1,0 +1,29 @@
+services:
+  backend-context-test:
+    profiles: ["integration-test"]
+    build:
+      context: ./smarthrms
+      target: build
+    command: ["mvn", "-B", "-ntp", "-Dtest=SmarthrmsApplicationTests", "-DfailIfNoTests=true", "test"]
+    environment:
+      HIR_EN_RUN_DB_CONTEXT_TEST: "true"
+      DB_URL: jdbc:mysql://mysql:3306/smarthrms?serverTimezone=Asia/Kolkata
+      DB_USERNAME: hirenexus
+      DB_PASSWORD: ${DB_PASSWORD:?Run scripts/init-env.py}
+      JWT_SECRET: ${JWT_SECRET:?Run scripts/init-env.py}
+      NOTIFICATION_INTERNAL_TOKEN: ${NOTIFICATION_INTERNAL_TOKEN:?Run scripts/init-env.py}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      NOTIFICATION_TOPIC: ${NOTIFICATION_TOPIC:-hirenexus.notifications.v1}
+      NOTIFICATIONS_ENABLED: "false"
+      RECRUITMENT_JOBS_ENABLED: "false"
+      BOOTSTRAP_ADMIN_EMAIL: ""
+      BOOTSTRAP_ADMIN_PASSWORD: ""
+      AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+      AWS_S3_BUCKET: hirenexus-staging-placeholder
+      AWS_ACCESS_KEY_ID: ""
+      AWS_SECRET_ACCESS_KEY: ""
+      AWS_SESSION_TOKEN: ""
+      GEMINI_API_KEY: ""
+      MAVEN_OPTS: "-Xmx512m"
+    networks: [data]
+    restart: "no"

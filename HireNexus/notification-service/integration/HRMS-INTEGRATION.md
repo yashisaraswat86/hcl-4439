@@ -1,0 +1,6 @@
+# Integrate with existing HRMS (next step)
+Add org.springframework.kafka:spring-kafka using the existing Spring Boot dependency management. Set spring.kafka.bootstrap-servers=localhost:9092, producer key/value serializers to org.apache.kafka.common.serialization.StringSerializer, acks=all. Use the JSON contract in the Postman sample. Publish with KafkaTemplate<String,String>.send("hirenexus.notifications.v1", eventId, json).
+
+Trigger events after application submission, shortlist/rejection, interview schedule/reschedule/cancel, offer release/response and onboarding. Use actual recipient emails from authorized server-side records, not client-provided addresses. Interview reminders need a scheduled job that checks the latest interview status and time.
+
+Recommended reliable implementation: insert an outbox row in the same MySQL transaction as the business update, with UUID, payload, created_at, published_at and retry metadata. A scheduled publisher sends pending rows and marks them published only after broker acknowledgment. Reuse UUID on retry. This avoids losing events when Kafka is down. Do not send email inside the HRMS transaction. Do not expose the local test endpoint through the gateway. Actual integration requires editing the current HRMS source and testing its business transactions; this guide is not an applied patch.

@@ -1,0 +1,86 @@
+
+@import "tailwindcss";
+
+@theme {
+  --color-midnight: #172B42;
+  --color-midnight-light: #29435E;
+  --color-champagne: #B08A50;
+  --color-champagne-dark: #806438;
+  --color-soft-gold: #EDE2CE;
+  --color-ivory: #F8F7F4;
+  --color-slate-text: #233044;
+  --color-muted: #737B85;
+  --color-border: #E5E1D9;
+
+  --font-sans: "Inter", sans-serif;
+  --font-heading: "Plus Jakarta Sans", sans-serif;
+}
+
+:root {
+  font-family: "Inter", sans-serif;
+  color: #233044;
+  background-color: #F8F7F4;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+button {
+  cursor: pointer;
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: #EDE2CE;
+  color: #172B42;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F8F7F4;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C9B89B;
+  border-radius: 10px;
+}
+
+:root { --surface-shadow: 0 3px 14px rgb(23 43 66 / 5%); }
+button, a, input, select, textarea { transition: background-color .18s, border-color .18s, box-shadow .18s, color .18s; }
+:focus-visible { outline: 2px solid #806438; outline-offset: 3px; }
+.hr-panel { box-shadow: var(--surface-shadow); }
+.hr-nav { scrollbar-width: thin; scrollbar-color: #806438 transparent; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Responsive safeguards for existing workspace components. */
+main, main .grid > *, main .flex > * { min-width: 0; }
+main td, main th { overflow-wrap: anywhere; }
+main img, main video { max-width: 100%; }
+@media (max-width: 767px) {
+  .hr-panel { min-width: 0; overflow-wrap: anywhere; }
+  main input:not([type="checkbox"]):not([type="radio"]), main select, main textarea { max-width: 100%; min-width: 0; font-size: 16px; }
+  main .overflow-x-auto { max-width: 100%; }
+  main h1 { overflow-wrap: anywhere; }
+}
