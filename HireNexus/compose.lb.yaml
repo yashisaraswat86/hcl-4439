@@ -1,0 +1,23 @@
+# Optional addition to compose.yaml, in a separate test project first.
+services:
+  backend:
+    image: hirenexus-lb-backend:local
+  backend-replica:
+    extends:
+      file: compose.yaml
+      service: backend
+    image: hirenexus-lb-backend:local
+    environment:
+      BOOTSTRAP_ADMIN_EMAIL: ""
+      BOOTSTRAP_ADMIN_PASSWORD: ""
+      RECRUITMENT_JOBS_ENABLED: "false"
+      GEMINI_API_KEY: ""
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+    depends_on:
+      backend: {condition: service_healthy}
+      mysql: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+  frontend:
+    depends_on:
+      backend: {condition: service_healthy}
+      backend-replica: {condition: service_healthy}

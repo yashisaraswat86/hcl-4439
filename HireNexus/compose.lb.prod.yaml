@@ -1,0 +1,11 @@
+# Use after compose.prod.yaml and compose.lb.yaml.
+services:
+  backend:
+    environment:
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+  backend-replica:
+    environment:
+      FRONTEND_ORIGIN: https://${PUBLIC_DOMAIN:?Set the public DNS hostname}
+  frontend:
+    volumes:
+      - ./docker/Caddyfile.lb.prod:/etc/caddy/Caddyfile:ro

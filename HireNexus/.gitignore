@@ -22,3 +22,5 @@
 *.sqlite*
 *.db
 __pycache__/
+
+!.env.deploy.example

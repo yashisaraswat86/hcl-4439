@@ -1,0 +1,4 @@
+# Copy to /etc/hirenexus-deploy.conf (root:root, 0600).
+# Use a dedicated private release artifact bucket, not your resume bucket.
+DEPLOY_BUCKET=replace-with-private-release-bucket
+AWS_REGION=ap-southeast-2

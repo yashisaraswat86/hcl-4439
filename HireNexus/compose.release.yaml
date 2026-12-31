@@ -1,0 +1,11 @@
+# Version images by source revision for deployment and rollback.
+# Use with base, prod, lb and lb.prod overrides.
+services:
+  backend:
+    image: hirenexus-backend:${RELEASE_SHA:?Set RELEASE_SHA}
+  backend-replica:
+    image: hirenexus-backend:${RELEASE_SHA:?Set RELEASE_SHA}
+  notification:
+    image: hirenexus-notification:${RELEASE_SHA:?Set RELEASE_SHA}
+  frontend:
+    image: hirenexus-frontend:${RELEASE_SHA:?Set RELEASE_SHA}

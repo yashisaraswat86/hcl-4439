@@ -1,0 +1,5 @@
+# Use after compose.local.yaml and compose.lb.yaml.
+services:
+  frontend:
+    volumes:
+      - ./docker/Caddyfile.lb.local:/etc/caddy/Caddyfile:ro

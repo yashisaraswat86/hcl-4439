@@ -1,0 +1,105 @@
+name: HireNexus CI and approved delivery
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_to_ec2:
+        description: "Deploy the tested commit to EC2 (production environment must be configured)"
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Locate HireNexus (standalone or inside the training repo)
+        id: project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f HireNexus/compose.yaml && -f HireNexus/scripts/ci-check.sh ]]; then
+            echo "dir=HireNexus" >> "$GITHUB_OUTPUT"
+          elif [[ -f compose.yaml && -f scripts/ci-check.sh ]]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          else
+            echo "HireNexus project files not found"; exit 1
+          fi
+      - name: Build test containers and verify two-node staging
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: bash scripts/ci-check.sh
+      - name: Package tested source revision
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/make-release.py "$RUNNER_TEMP/hirenexus-release.zip"
+          (cd "$RUNNER_TEMP" && sha256sum hirenexus-release.zip > hirenexus-release.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hirenexus-release
+          path: |
+            ${{ runner.temp }}/hirenexus-release.zip
+            ${{ runner.temp }}/hirenexus-release.sha256
+          if-no-files-found: error
+          retention-days: 7
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_to_ec2 && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    concurrency:
+      group: hirenexus-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      DEPLOY_BUCKET: ${{ vars.HIRENEXUS_DEPLOY_BUCKET }}
+      INSTANCE_ID: ${{ vars.HIRENEXUS_INSTANCE_ID }}
+      ROLE_ARN: ${{ vars.HIRENEXUS_DEPLOY_ROLE_ARN }}
+    steps:
+      - name: Require explicit production configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$AWS_REGION" && "$DEPLOY_BUCKET" && "$INSTANCE_ID" && "$ROLE_ARN" ]]
+          [[ "$DEPLOY_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
+          [[ "$INSTANCE_ID" =~ ^i-[0-9a-f]+$ ]]
+      - uses: actions/download-artifact@v4
+        with:
+          name: hirenexus-release
+          path: ${{ runner.temp }}/release
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Upload verified source and request fixed SSM deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release"
+          sha256sum -c hirenexus-release.sha256
+          digest=$(cut -d' ' -f1 hirenexus-release.sha256)
+          aws s3 cp hirenexus-release.zip "s3://$DEPLOY_BUCKET/releases/$GITHUB_SHA.zip" --sse AES256 --only-show-errors
+          id=$(aws ssm send-command --document-name HireNexus-Deploy --instance-ids "$INSTANCE_ID" --parameters "Commit=$GITHUB_SHA,Checksum=$digest" --query 'Command.CommandId' --output text)
+          echo "SSM command id: $id"
+          for n in $(seq 1 200); do
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || true)
+            case "$status" in
+              Success) echo "Deployment health checks passed"; exit 0 ;;
+              Failed|Cancelled|TimedOut|Cancelling) echo "Deployment status: $status (inspect server-side SSM logs)"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Still pending or unknown; check SSM before attempting another deployment."
+          exit 1

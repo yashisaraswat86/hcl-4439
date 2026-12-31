@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Deploy a tested HireNexus release using the fixed installed deployment script.",
+  "parameters": {
+    "Commit": {
+      "type": "String",
+      "allowedPattern": "^[0-9a-f]{40}$",
+      "description": "Full Git commit SHA"
+    },
+    "Checksum": {
+      "type": "String",
+      "allowedPattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 digest of the release ZIP"
+    }
+  },
+  "mainSteps": [{
+    "action": "aws:runShellScript",
+    "name": "deployHireNexus",
+    "inputs": {
+      "timeoutSeconds": "2400",
+      "runCommand": ["/usr/local/sbin/hirenexus-deploy '{{ Commit }}' '{{ Checksum }}'"]
+    }
+  }]
+}
